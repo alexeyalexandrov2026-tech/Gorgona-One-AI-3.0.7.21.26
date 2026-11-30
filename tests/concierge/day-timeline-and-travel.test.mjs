@@ -11,8 +11,18 @@ const exists = (rel) => fs.existsSync(new URL('../../' + rel, import.meta.url));
 test('Travel Hub copy covers all 16 locales without concierge wording and ships bespoke WebP visuals', () => {
   for (const { code } of SUPPORTED_LANGUAGES) {
     const c = getTravelHubCopy(code);
-    assert.ok(c.titleLine1 && c.tabFlights && c.tabHotels && c.tabVillas && c.ovagoBusiness && c.hotelsAllCta && c.villasAllCta, code);
+    assert.ok(c.titleLine1 && c.tabFlights && c.tabStays && c.ovagoBusiness && c.staysAllCta, code);
     assert.doesNotMatch(JSON.stringify(c), /\bconcierge\b|консьерж/i, code);
+  }
+  // The one Stays frame (hotels + villas) is written out in every language,
+  // not left on the English fallback.
+  const en = getTravelHubCopy('en');
+  const STAYS_KEYS = ['tabStays', 'staysTag', 'staysTitle', 'staysCopy', 'staysByDistrict', 'staysAllCta',
+    'askStays', 'askStaysPrompt', 'villasFeature1', 'villasFeature2', 'villasFeature3'];
+  for (const { code } of SUPPORTED_LANGUAGES) {
+    if (code === 'en') continue;
+    const c = getTravelHubCopy(code);
+    for (const key of STAYS_KEYS) assert.notEqual(c[key], en[key], `${code}.${key} falls back to English`);
   }
   for (const img of [
     'public/images/travel/hero-miami-dusk.webp',
@@ -28,8 +38,10 @@ test('Travel Hub copy covers all 16 locales without concierge wording and ships 
 
   const hub = read('app/travel/TravelHubClient.jsx');
   assert.match(hub, /travel-flights/);
-  assert.match(hub, /travel-hotels/);
-  assert.match(hub, /travel-villas/);
+  assert.match(hub, /id="travel-stays"/);
+  // Old #travel-hotels and #travel-villas links still land on the Stays frame.
+  assert.match(hub, /id="travel-hotels"/);
+  assert.match(hub, /id="travel-villas"/);
   assert.match(hub, /rel="sponsored noopener noreferrer"/);
   assert.doesNotMatch(hub, /miami-coast\.webp|deco-hotel\.jpg|travel-beach\.webp|unsplash\.com/);
 
