@@ -47,18 +47,16 @@ const DEFAULT_COMPANION_LINKS = [
 export default function TravelHubClient({ companionLinks = DEFAULT_COMPANION_LINKS }) {
   const locale = useLocale();
   const copy = getTravelHubCopy(locale);
-  const [activeTab, setActiveTab] = useState('all'); // all | flights | hotels | villas
+  const [activeTab, setActiveTab] = useState('all'); // all | flights | stays
 
   const tabs = [
     ['all', copy.tabAll],
     ['flights', copy.tabFlights],
-    ['hotels', copy.tabHotels],
-    ['villas', copy.tabVillas]
+    ['stays', copy.tabStays]
   ];
 
   const showFlights = activeTab === 'all' || activeTab === 'flights';
-  const showHotels = activeTab === 'all' || activeTab === 'hotels';
-  const showVillas = activeTab === 'all' || activeTab === 'villas';
+  const showStays = activeTab === 'all' || activeTab === 'stays';
 
   return (
     <main className="flex-1 theme-travel">
@@ -95,11 +93,8 @@ export default function TravelHubClient({ companionLinks = DEFAULT_COMPANION_LIN
               {copy.tabFlights}
               <ArrowIcon className="h-4 w-4" />
             </a>
-            <a href="#travel-hotels" onClick={() => setActiveTab('hotels')} className="lux-btn-ghost">
-              {copy.tabHotels}
-            </a>
-            <a href="#travel-villas" onClick={() => setActiveTab('villas')} className="lux-btn-ghost">
-              {copy.tabVillas}
+            <a href="#travel-stays" onClick={() => setActiveTab('stays')} className="lux-btn-ghost">
+              {copy.tabStays}
             </a>
             <AskButton
               variant="ghost"
@@ -219,27 +214,46 @@ export default function TravelHubClient({ companionLinks = DEFAULT_COMPANION_LIN
             </article>
           )}
 
-          {/* PILLAR 2: 5-STAR HOTELS & RESORTS */}
-          {showHotels && (
+          {/* PILLAR 2 (UNIFIED): 5-STAR HOTELS, RESORTS, PRIVATE VILLAS & PENTHOUSES */}
+          {showStays && (
             <article
-              id="travel-hotels"
-              className="grid overflow-hidden rounded-[28px] border border-[#d4af37]/25 bg-[linear-gradient(145deg,rgba(2,31,42,0.88),rgba(1,16,23,0.96))] shadow-[0_24px_70px_rgba(0,0,0,0.45)] lg:grid-cols-[1fr_1.08fr]"
+              id="travel-stays"
+              className="relative grid overflow-hidden rounded-[28px] border border-[#d4af37]/25 bg-[linear-gradient(145deg,rgba(2,31,42,0.88),rgba(1,16,23,0.96))] shadow-[0_24px_70px_rgba(0,0,0,0.45)] lg:grid-cols-[1fr_1.08fr]"
             >
+              <span id="travel-hotels" aria-hidden="true" className="sr-only" />
+              <span id="travel-villas" aria-hidden="true" className="sr-only" />
+
               <div className="order-2 flex flex-col justify-between gap-6 p-7 sm:p-10 lg:order-1">
                 <div>
                   <p className="font-mono text-[0.65rem] uppercase tracking-[0.28em] text-[#f0d37a]">
-                    {copy.hotelsTag}
+                    {copy.staysTag}
                   </p>
                   <h2 className="mt-3 font-serif text-3xl italic text-white sm:text-4xl">
-                    {copy.hotelsTitle}
+                    {copy.staysTitle}
                   </h2>
                   <p className="mt-3 text-sm leading-relaxed text-zinc-200/85 sm:text-base">
-                    {copy.hotelsCopy}
+                    {copy.staysCopy}
                   </p>
 
-                  {/* Curated Miami hotel districts via Stay22 */}
+                  {/* Compact residence highlights */}
+                  <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-zinc-200/90">
+                    <li className="inline-flex items-center gap-1.5">
+                      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#f0d37a]" />
+                      {copy.villasFeature1}
+                    </li>
+                    <li className="inline-flex items-center gap-1.5">
+                      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#f0d37a]" />
+                      {copy.villasFeature2}
+                    </li>
+                    <li className="inline-flex items-center gap-1.5">
+                      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#f0d37a]" />
+                      {copy.villasFeature3}
+                    </li>
+                  </ul>
+
+                  {/* Curated Miami stay districts via Stay22 */}
                   <p className="mt-6 font-mono text-[0.62rem] uppercase tracking-[0.24em] text-teal-200/75">
-                    {copy.hotelsByDistrict}
+                    {copy.staysByDistrict}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {HOTEL_DISTRICTS.map((d) => (
@@ -248,7 +262,7 @@ export default function TravelHubClient({ companionLinks = DEFAULT_COMPANION_LIN
                         href={stay22HotelUrl(d.address)}
                         target="_blank"
                         rel="sponsored noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-zinc-100 transition hover:border-[#d4af37] hover:bg-[#d4af37]/15 hover:text-[#f0d37a]"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.06] px-3.5 py-2 text-xs font-medium text-zinc-100 transition hover:border-[#d4af37] hover:bg-[#d4af37]/15 hover:text-[#f0d37a]"
                       >
                         <span>{d.label}</span>
                         <span aria-hidden="true" className="text-[10px] opacity-70">↗</span>
@@ -259,73 +273,36 @@ export default function TravelHubClient({ companionLinks = DEFAULT_COMPANION_LIN
 
                 <div className="flex flex-wrap items-center gap-3 border-t border-white/10 pt-5">
                   <Link href="/vacation-rentals" className="lux-btn text-sm">
-                    {copy.hotelsAllCta}
+                    {copy.staysAllCta}
                     <ArrowIcon className="h-4 w-4" />
                   </Link>
                   <AskButton
                     variant="ghost"
-                    prompt={copy.askHotelsPrompt}
-                    className="rounded-full border border-white/15 px-4 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-[#d4af37] hover:text-[#f0d37a]"
+                    prompt={copy.askStaysPrompt}
+                    className="rounded-full border border-white/30 bg-white/[0.08] px-4 py-2.5 text-xs font-semibold text-white transition hover:border-[#d4af37] hover:text-[#f0d37a]"
                   >
-                    {copy.askHotels}
+                    {copy.askStays}
                   </AskButton>
                 </div>
               </div>
-              <div className="relative order-1 min-h-[260px] overflow-hidden sm:min-h-[340px] lg:order-2">
-                <img
-                  src="/images/travel/hotels-ocean-resort.webp"
-                  alt={copy.hotelsTitle}
-                  className="h-full w-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#01141c]/80 via-transparent to-transparent lg:bg-gradient-to-l lg:from-transparent lg:to-[#01161f]/65" />
-              </div>
-            </article>
-          )}
 
-          {/* PILLAR 3: PRIVATE VILLAS & WATERFRONT RESIDENCES */}
-          {showVillas && (
-            <article
-              id="travel-villas"
-              className="grid overflow-hidden rounded-[28px] border border-[#d4af37]/25 bg-[linear-gradient(145deg,rgba(2,31,42,0.88),rgba(1,16,23,0.96))] shadow-[0_24px_70px_rgba(0,0,0,0.45)] lg:grid-cols-[1.08fr_1fr]"
-            >
-              <div className="relative min-h-[260px] overflow-hidden sm:min-h-[340px]">
-                <img
-                  src="/images/travel/villas-penthouse-terrace.webp"
-                  alt={copy.villasTitle}
-                  className="h-full w-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#01141c]/80 via-transparent to-transparent lg:bg-gradient-to-r lg:from-transparent lg:to-[#01161f]/65" />
-              </div>
-              <div className="flex flex-col justify-between gap-6 p-7 sm:p-10">
-                <div>
-                  <p className="font-mono text-[0.65rem] uppercase tracking-[0.28em] text-[#f0d37a]">
-                    {copy.villasTag}
-                  </p>
-                  <h2 className="mt-3 font-serif text-3xl italic text-white sm:text-4xl">
-                    {copy.villasTitle}
-                  </h2>
-                  <p className="mt-3 text-sm leading-relaxed text-zinc-200/85 sm:text-base">
-                    {copy.villasCopy}
-                  </p>
-                  <ul className="mt-5 flex flex-wrap gap-2 text-xs text-zinc-200">
-                    <li className="rounded-full border border-white/12 bg-white/[0.04] px-3 py-1.5">{copy.villasFeature1}</li>
-                    <li className="rounded-full border border-white/12 bg-white/[0.04] px-3 py-1.5">{copy.villasFeature2}</li>
-                    <li className="rounded-full border border-white/12 bg-white/[0.04] px-3 py-1.5">{copy.villasFeature3}</li>
-                  </ul>
+              {/* Dual-photo editorial showcase inside one seamless frame */}
+              <div className="relative order-1 grid min-h-[220px] grid-cols-2 gap-0.5 overflow-hidden bg-[#01141c] sm:min-h-[300px] lg:order-2 lg:grid-cols-1 lg:grid-rows-2">
+                <div className="relative overflow-hidden">
+                  <img
+                    src="/images/travel/hotels-ocean-resort.webp"
+                    alt={copy.hotelsTitle}
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#01141c]/65 via-transparent to-transparent" />
                 </div>
-
-                <div className="flex flex-wrap items-center gap-3 border-t border-white/10 pt-5">
-                  <Link href="/vacation-rentals" className="lux-btn text-sm">
-                    {copy.villasAllCta}
-                    <ArrowIcon className="h-4 w-4" />
-                  </Link>
-                  <AskButton
-                    variant="ghost"
-                    prompt={copy.askVillasPrompt}
-                    className="rounded-full border border-white/15 px-4 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-[#d4af37] hover:text-[#f0d37a]"
-                  >
-                    {copy.askVillas}
-                  </AskButton>
+                <div className="relative overflow-hidden">
+                  <img
+                    src="/images/travel/villas-penthouse-terrace.webp"
+                    alt={copy.villasTitle}
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#01141c]/65 via-transparent to-transparent" />
                 </div>
               </div>
             </article>

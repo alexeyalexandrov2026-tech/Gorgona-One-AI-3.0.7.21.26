@@ -587,10 +587,14 @@ test('Phase 6: 7-day NOAA/NWS forecast, deep VIP profile + 16-locale memory chip
   assert.match(satLine, /High rain\/storm chance/);
   assert.equal(formatForecastForPrompt(periods, { from: '2026-12-25', to: '2026-12-26' }), '', 'dates beyond 7-day window must not produce a forecast');
 
+  const satProfile = extractTripProfile(
+    [{ role: 'user', content: 'Хочу яхту в субботу на 6 человек' }],
+    new Date('2026-11-26T15:00:00Z')
+  );
   const promptWithForecast = modelMessages(
     [{ role: 'user', content: 'Хочу яхту в субботу на 6 человек' }],
     'ru',
-    { forecastPeriods: periods }
+    { profile: satProfile, forecastPeriods: periods }
   );
   assert.match(promptWithForecast[0].content, /Miami official NOAA\/NWS forecast:/);
   assert.ok(encoder.encode(promptWithForecast[0].content).byteLength < 9000, 'system prompt with forecast must stay under 9,000 bytes');
