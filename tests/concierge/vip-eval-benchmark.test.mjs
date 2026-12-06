@@ -87,7 +87,7 @@ test('VIP Concierge Eval Benchmark: 82 multi-turn, guardrail, partner, forecast,
   check('A09 missingQuestion suppresses already-supplied group/dates/neighborhood', () => {
     const sessionText = fourTurnThread.filter((m) => m.role === 'user').map((m) => m.content).join(' ');
     assert.equal(missingQuestion('group', 'Where should we eat?', sessionText), false);
-    assert.equal(missingQuestion('dates', 'Where should we eat?', sessionText), false);
+    assert.equal(missingQuestion('dates', 'Where should we eat?', sessionText, NOW), false);
     assert.equal(missingQuestion('neighborhood', 'Where should we eat?', sessionText), false);
   });
   check('A10 Russian/Ukrainian family + FLL + halal profile', () => {

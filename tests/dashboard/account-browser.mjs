@@ -21,6 +21,10 @@ const testPassword = 'FixturePassword2026!';
 const redirectRequests = [];
 let passwordUpdates = 0;
 let refreshes = 0;
+let pkceExchanges = 0;
+let otpRequests = 0;
+let otpVerifications = 0;
+let otpStatus = 200;
 let profileStatus = 200;
 let profileChecks = 0;
 let profileRole = 'user';
@@ -41,7 +45,9 @@ try {
     const context = profile
       ? await chromium.launchPersistentContext(profile, { ...options, ...viewport })
       : await browser.newContext(viewport);
-    await context.addInitScript(() => localStorage.setItem('gorgona-locale', 'en'));
+    await context.addInitScript((appOrigin) => {
+      if (location.origin === appOrigin) localStorage.setItem('gorgona-locale', 'en');
+    }, origin);
     await context.route(url => url.hostname === 'placeholder.supabase.co', async route => {
       const request = route.request();
       const url = new URL(request.url());
@@ -54,7 +60,21 @@ try {
         case '/auth/v1/recover':
           redirectRequests.push(url.searchParams.get('redirect_to'));
           return respond({});
+        case '/auth/v1/otp':
+          otpRequests++;
+          redirectRequests.push(url.searchParams.get('redirect_to'));
+          if (otpStatus !== 200) {
+            return respond({ error_code: 'over_email_send_rate_limit', message: 'Email rate limit exceeded' }, otpStatus);
+          }
+          return respond({});
+        case '/auth/v1/verify':
+          otpVerifications++;
+          return respond(session);
         case '/auth/v1/token':
+          if (url.searchParams.get('grant_type') === 'pkce') {
+            pkceExchanges++;
+            return respond(session);
+          }
           if (url.searchParams.get('grant_type') === 'refresh_token') {
             refreshes++;
             expect(body.refresh_token).toBe(session.refresh_token);
@@ -230,13 +250,81 @@ try {
       await reopened.close();
     }
   } finally {
-    await rm(profile, { recursive: true, force: true });
+    await rm(profile, { recursive: true, force: true, maxRetries: 6, retryDelay: 200 }).catch(() => {});
   }
 
   await test('expired recovery link offers a fresh link', async page => {
     await page.goto(origin + '/account/setup#error=access_denied&error_code=otp_expired');
     await expect(page.getByRole('link', { name: 'Request a reset link' })).toHaveAttribute('href', '/forgot-password');
     await expect(page.locator('main form')).toHaveCount(0);
+  });
+
+  await test('login and register hide disabled OAuth providers and support Magic Link with clear errors', async page => {
+    for (const path of ['/login', '/register']) {
+      await page.goto(origin + path);
+      await expect(page.locator('[data-oauth-provider="google"]')).toBeVisible();
+      await expect(page.locator('[data-oauth-provider="apple"]')).toHaveCount(0);
+      await expect(page.locator('[data-oauth-provider="facebook"]')).toHaveCount(0);
+      await expect(page.locator('[data-oauth-provider="azure"]')).toHaveCount(0);
+      await expect(page.locator('[data-magic-link-toggle="true"]')).toBeVisible();
+    }
+
+    await page.goto(origin + '/login');
+    await page.locator('[data-magic-link-toggle="true"]').click();
+    const magicForm = page.locator('[data-social-auth="true"] form');
+    await magicForm.getByLabel('Email Address', { exact: true }).fill(user.email);
+
+    try {
+      otpStatus = 429;
+      await magicForm.getByRole('button', { name: 'Send 1-Tap Magic Link' }).click();
+      await expect(page.locator('[data-social-auth="true"] [role="alert"]')).toHaveText('Too many attempts. Please wait and try again.');
+
+      otpStatus = 200;
+      const beforeOtp = otpRequests;
+      await magicForm.getByRole('button', { name: 'Send 1-Tap Magic Link' }).click();
+      await expect.poll(() => otpRequests).toBe(beforeOtp + 1);
+      await expect(page.locator('[data-social-auth="true"] [role="status"]')).toContainText('Magic Link sent');
+      expect(redirectRequests.at(-1)).toBe(origin + '/auth/callback');
+    } finally {
+      otpStatus = 200;
+    }
+  });
+
+  await test('auth callback completes implicit hash, PKCE code, token_hash OTP, root fallback, and shows errors', async page => {
+    // 1. Implicit OAuth / Magic Link hash callback (must not race with AuthProvider hydration)
+    await page.goto(origin + '/auth/callback#' + new URLSearchParams({
+      access_token: accessToken, refresh_token: 'fixture', expires_in: '3600', token_type: 'bearer', type: 'magiclink',
+    }));
+    await expect(page).toHaveURL(origin + '/profile');
+    await expect(page.locator('main').getByText(/Customer Fixture/)).toBeVisible();
+
+    // 2. PKCE callback exchanges code exactly once and honors safe ?next=
+    await page.evaluate(() => localStorage.clear());
+    const beforePkce = pkceExchanges;
+    await page.goto(origin + '/auth/callback?code=fixture-pkce-code&next=/account/delete');
+    await expect(page).toHaveURL(origin + '/account/delete');
+    expect(pkceExchanges).toBe(beforePkce + 1);
+
+    // 3. Magic Link token_hash OTP callback verifies and opens /profile
+    await page.evaluate(() => localStorage.clear());
+    const beforeVerify = otpVerifications;
+    await page.goto(origin + '/auth/callback?token_hash=fixture-hash&type=magiclink');
+    await expect(page).toHaveURL(origin + '/profile');
+    expect(otpVerifications).toBe(beforeVerify + 1);
+
+    // 4. Root "/" fallback forwards implicit Magic Link payload to /auth/callback -> /profile
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(origin + '/#' + new URLSearchParams({
+      access_token: accessToken, refresh_token: 'fixture', expires_in: '3600', token_type: 'bearer', type: 'magiclink',
+    }));
+    await expect(page).toHaveURL(origin + '/profile');
+    await expect(page.locator('main').getByText(/Customer Fixture/)).toBeVisible();
+
+    // 5. Error callback displays alert and return link
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(origin + '/auth/callback?error=access_denied&error_code=otp_expired');
+    await expect(page.locator('main [role="alert"]')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Back to Sign In' })).toHaveAttribute('href', '/login');
   });
 } finally {
   await browser?.close();
