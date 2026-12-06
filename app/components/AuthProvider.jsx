@@ -7,7 +7,7 @@ import { supabase } from '../../lib/supabase';
 import {useHydratedValue} from './useHydratedValue';
 
 const AuthContext = createContext(null);
-const INITIAL_AUTH={session:null,loading:true,error:null,refresh(){},async signOut(){return false;}};
+const INITIAL_AUTH={session:null,loading:true,error:null,async refresh(){return null;},async signOut(){return false;}};
 
 export function AuthProvider({ children }) {
   const [state, setState] = useState({ session: null, loading: true, error: null });
@@ -59,7 +59,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(() => ({ ...state,
-    refresh: () => controller.current?.refresh(),
+    refresh: async () => {
+      if (controller.current) return controller.current.refresh();
+      try { return await getSession(); } catch { return null; }
+    },
     signOut: async () => {
       controller.current?.clear();
       try { await authSignOut(); return true; }

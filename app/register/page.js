@@ -51,7 +51,7 @@ export default function RegisterUserPage() {
         <h1 className="text-3xl font-semibold text-white">{msg("Create Account")}</h1>
         <p className="mt-2 text-zinc-400">{msg("Join Miami Elio for exclusive access")}</p>
 
-        <SocialAuthButtons showMagicLink={false} />
+        <SocialAuthButtons showMagicLink />
 
         {pendingConfirmation ? (
           <p role="status" className="mt-6 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">

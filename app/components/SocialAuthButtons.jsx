@@ -1,10 +1,30 @@
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocale } from './LocaleProvider';
 import { useSavedText } from './LocalizedText';
 import { getSocialAuthCopy } from '../../lib/socialAuthCopy.mjs';
-import { signInWithProvider, signInWithMagicLink, OAUTH_PROVIDERS } from '../../lib/auth';
+import { authErrorSource } from '../../lib/authMessages';
+import { signInWithProvider, signInWithMagicLink } from '../../lib/auth';
+import { DEFAULT_OAUTH_PROVIDERS, OAUTH_PROVIDERS, parseConfiguredProviders } from '../../lib/authProviders.mjs';
+
+let cachedProviderDiscovery = null;
+
+function fetchDiscoveredProviders() {
+  if (!cachedProviderDiscovery) {
+    cachedProviderDiscovery = fetch('/api/auth/providers', { cache: 'default' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data || !Array.isArray(data.providers)) return null;
+        return {
+          providers: data.providers.filter((p) => OAUTH_PROVIDERS.includes(p)),
+          magicLink: data.magicLink !== false
+        };
+      })
+      .catch(() => null);
+  }
+  return cachedProviderDiscovery;
+}
 
 function AppleIcon() {
   return (
@@ -72,6 +92,12 @@ export function SocialAuthButtons({ showMagicLink = true }) {
   const locale = useLocale();
   const msg = useSavedText();
   const copy = getSocialAuthCopy(locale);
+  const configuredEnv = typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_OAUTH_PROVIDERS : '';
+  const explicitProviders = parseConfiguredProviders(configuredEnv);
+  const [visibleProviders, setVisibleProviders] = useState(
+    explicitProviders.length > 0 ? explicitProviders : DEFAULT_OAUTH_PROVIDERS
+  );
+  const [magicLinkEnabled, setMagicLinkEnabled] = useState(true);
   const [busyProvider, setBusyProvider] = useState('');
   const [providerError, setProviderError] = useState('');
   const [magicOpen, setMagicOpen] = useState(false);
@@ -79,10 +105,18 @@ export function SocialAuthButtons({ showMagicLink = true }) {
   const [magicSending, setMagicSending] = useState(false);
   const [magicSent, setMagicSent] = useState(false);
 
-  const configuredEnv = typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_OAUTH_PROVIDERS : '';
-  const visibleProviders = configuredEnv
-    ? configuredEnv.split(',').map((p) => p.trim().toLowerCase()).filter((p) => OAUTH_PROVIDERS.includes(p))
-    : OAUTH_PROVIDERS;
+  useEffect(() => {
+    if (explicitProviders.length > 0) return;
+    let cancelled = false;
+    fetchDiscoveredProviders().then((discovered) => {
+      if (cancelled || !discovered) return;
+      setVisibleProviders(discovered.providers);
+      setMagicLinkEnabled(discovered.magicLink);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [explicitProviders.length]);
 
   async function handleOAuth(provider) {
     if (busyProvider) return;
@@ -115,11 +149,16 @@ export function SocialAuthButtons({ showMagicLink = true }) {
         : '';
       await signInWithMagicLink(magicEmail, next);
       setMagicSent(true);
-    } catch {
-      setProviderError(copy.callbackError);
+    } catch (err) {
+      setProviderError(msg(authErrorSource(err)));
     } finally {
       setMagicSending(false);
     }
+  }
+
+  const canShowMagicLink = showMagicLink && magicLinkEnabled;
+  if (visibleProviders.length === 0 && !canShowMagicLink) {
+    return null;
   }
 
   return (
@@ -143,7 +182,7 @@ export function SocialAuthButtons({ showMagicLink = true }) {
         );
       })}
 
-      {showMagicLink && (
+      {canShowMagicLink && (
         <div className="pt-1">
           <button
             type="button"
