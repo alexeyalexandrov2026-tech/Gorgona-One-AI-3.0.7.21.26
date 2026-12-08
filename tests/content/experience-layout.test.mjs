@@ -68,3 +68,16 @@ test('all sixteen interface languages cover the new section and visitor labels',
   assert.ok(Object.values(row).every(value=>value.trim()));
  }
 });
+
+test('park detail pages keep traffic on affiliated Headout cards without outbound official park links',()=>{
+ const component=readFileSync(new URL('../../app/experiences/HeadoutCollection.jsx',import.meta.url),'utf8');
+ assert.doesNotMatch(component,/guide\.source|labels\.official\b|labels\.officialTickets\b/);
+ assert.match(component,/id="headout-tickets"/);
+ for(const guide of Object.values(FLORIDA_PARK_GUIDES)){
+  for(const rel of guide.related||[]){
+   const url=new URL(rel.href);
+   assert.equal(url.origin,'https://www.headout.com',rel.title);
+   assert.equal(url.searchParams.get('affiliate_code'),'4VzJB0',rel.title);
+  }
+ }
+});
