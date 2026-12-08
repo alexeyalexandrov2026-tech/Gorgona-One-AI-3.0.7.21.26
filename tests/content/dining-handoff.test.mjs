@@ -49,13 +49,13 @@ test('the main action is the venue booking page when checked, otherwise Google M
       assert.equal(url.hostname, 'www.google.com');
     }
   }
-  assert.equal(CATALOGUE.filter(venue => primaryAction(venue).kind === 'maps').length, 17);
-  // Hiden and Ogawa have Tock links, but the sheet marks them unchecked: Maps, link kept in data only.
+  assert.equal(CATALOGUE.filter(venue => primaryAction(venue).kind === 'maps').length, 14);
+  // Hiden, Ogawa (Tock) and Rusty Pelican (Official site) were verified live (200 OK) on 2026-12-08.
   for (const id of ['hiden', 'ogawa', 'rusty-pelican']) {
     const venue = CATALOGUE.find(item => item.id === id);
-    assert.equal(primaryAction(venue).kind, 'maps');
-    assert.ok(venue.bookingUrlUnverified);
-    assert.ok(!venue.channels.some(channel => channel.href === venue.bookingUrlUnverified));
+    assert.equal(primaryAction(venue).kind, 'book');
+    assert.equal(venue.bookingUrlUnverified, null);
+    assert.ok(venue.channels.some(channel => channel.href === venue.bookingUrl));
   }
 });
 
