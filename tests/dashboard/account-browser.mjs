@@ -326,6 +326,35 @@ try {
     await expect(page.locator('main [role="alert"]')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Back to Sign In' })).toHaveAttribute('href', '/login');
   });
+
+  await test('server /api/auth/email route handles Magic Link and signup when enabled', async page => {
+    const sentPayloads = [];
+    await page.route(origin + '/api/auth/email', async route => {
+      sentPayloads.push(route.request().postDataJSON());
+      await route.fulfill({
+        status: 200,
+        json: { sent: true, requiresEmailConfirmation: true, name: 'VIP Client', email: 'vip@example.com' }
+      });
+    });
+
+    await page.goto(origin + '/login');
+    await page.locator('[data-magic-link-toggle="true"]').click();
+    const magicForm = page.locator('[data-social-auth="true"] form');
+    await magicForm.getByLabel('Email Address', { exact: true }).fill('vip@example.com');
+    await magicForm.getByRole('button', { name: 'Send 1-Tap Magic Link' }).click();
+    await expect(page.locator('[data-social-auth="true"] [role="status"]')).toContainText('Magic Link sent');
+    expect(sentPayloads.at(-1)?.action).toBe('magiclink');
+    expect(sentPayloads.at(-1)?.email).toBe('vip@example.com');
+
+    await page.goto(origin + '/register');
+    await page.getByLabel('Your Name', { exact: true }).fill('VIP Client');
+    await page.getByLabel('Email Address', { exact: true }).fill('vip@example.com');
+    await page.getByLabel('Password', { exact: true }).fill(testPassword);
+    await page.getByLabel('Confirm Password', { exact: true }).fill(testPassword);
+    await page.getByRole('button', { name: 'Sign Up', exact: true }).click();
+    await expect(page.getByText('Check your email for a confirmation link.')).toBeVisible();
+    expect(sentPayloads.at(-1)?.action).toBe('signup');
+  });
 } finally {
   await browser?.close();
   if (server.exitCode === null && server.signalCode === null) {
